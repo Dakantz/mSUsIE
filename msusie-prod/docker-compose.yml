@@ -1,0 +1,48 @@
+#version: "3" #this gives obsolete warning
+services:
+  db:
+    build: ../pg-vec-geo
+    restart: always
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - PGDATA=/var/lib/postgresql/data/pgdata
+    # ports:
+    #   - "5431:5432"
+    volumes:
+      - ./pg-data:/var/lib/postgresql/data
+    networks:
+      - msusie-prod
+  web:
+    build: ../
+    restart: always
+    # ports:
+    #   - "8000:8000"
+    depends_on:
+      - db
+    environment:
+      - DATABASE_URL=postgresql+psycopg2://postgres:postgres@db:5432/postgres
+      - CLIPART_DIR=/cliparts
+    
+    volumes:
+      - ./cliparts:/cliparts
+      - ./models:/root/.cache/huggingface
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.msusie.rule=Host(`msusie.hafen.dakantz.at`)"
+      - "traefik.http.routers.msusie.entrypoints=http"
+      - "traefik.http.services.msusie.loadbalancer.server.port=8000"
+      # basic auth
+      - "traefik.http.routers.msusie.middlewares=msusie-auth"
+      - "traefik.http.middlewares.msusie-auth.basicauth.users=jenni:$$apr1$$iOSYC/S2$$wu3SF48XlY.NuoFKc18Ab1"
+    networks:
+      - msusie-prod
+      - web
+networks:
+  msusie-prod:
+    external: false
+  web:
+    external: true
+volumes:
+  pg-data:
+    external: false
