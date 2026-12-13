@@ -23,6 +23,8 @@ dependencies = [
     "sqlalchemy>=2.0.46",
     # torchvision (via open-clip/timm) must match torch; lift the cap once torchvision 0.30 is out
     "torch>=2.14,<2.15",
+    # direct dep only so [tool.uv.sources] applies: the PyPI build expects CUDA torch, not +cpu
+    "torchvision>=0.29,<0.30",
     "transformers>=5.17.1",
     "umap-learn>=0.5.12",
     "uvicorn>=0.54.0",
