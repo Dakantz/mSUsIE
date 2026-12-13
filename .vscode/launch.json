@@ -17,7 +17,8 @@
             "cwd": "${workspaceFolder}",
             "env": {
                 "CLIPART_DIR": "${workspaceFolder}/cliparts",   
-                "DATABASE_URL": "postgresql://postgres:postgres@localhost:5431/postgres"
+                "DATABASE_URL": "postgresql://postgres:postgres@localhost:5431/postgres",
+                "CORS_ORIGINS": "http://localhost:5173,http://127.0.0.1:5173"
             },
 
             "jinja": true

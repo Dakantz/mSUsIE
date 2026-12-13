@@ -1,0 +1,10 @@
+# keep the build context small: DB volumes, models and envs never belong in the image
+.git
+.venv
+**/__pycache__
+data
+cliparts
+msusie-prod
+frontend/node_modules
+service/static
+*.ipynb

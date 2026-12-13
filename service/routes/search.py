@@ -1,9 +1,9 @@
 import base64
 import re
+from dataclasses import dataclass
 from io import BytesIO
 
-from fastapi import APIRouter, Body
-from fastapi.responses import Response
+from fastapi import APIRouter, Body, HTTPException
 from PIL import Image
 from sqlalchemy import or_, select, text
 from sqlalchemy.orm import Session
@@ -18,18 +18,16 @@ router = APIRouter()
 @router.post("/query-image")
 def query_img(
     image: str | None = Body(
-        None, example="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA..."
+        None, examples=["data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA..."]
     ),
-    query: str | None = Body(None, example="A cat sitting on a mat"),
-    weight: float = Body(0.5, example=0.5),
-    limit: int = Body(20, example=20),
-    offset: int = Body(0, example=0),
-    paths: list[str] = Body([], example=["Tiere", "Tiere/Hunde"]),
-):
+    query: str | None = Body(None, examples=["A cat sitting on a mat"]),
+    weight: float = Body(0.5, examples=[0.5]),
+    limit: int = Body(20, examples=[20]),
+    offset: int = Body(0, examples=[0]),
+    paths: list[str] = Body([], examples=[["Tiere", "Tiere/Hunde"]]),
+) -> list[ClipartData]:
     if query is None and image is None:
-        return Response(
-            content="Either query or image must be provided", status_code=400
-        )
+        raise HTTPException(400, "Either query or image must be provided")
     if query is None:
         query = ""
     query_embedding = text_model.encode([query]).squeeze()
@@ -61,9 +59,15 @@ def query_img(
         ]
 
 
+@dataclass
+class PathNode:
+    name: str
+    children: list[str]
+
+
 @router.get("/paths")
-def paths() -> list[dict]:
-    """First- and second-level folders of the corpus: [{name, children: [name, ...]}]."""
+def paths() -> list[PathNode]:
+    """First- and second-level folders of the corpus."""
     with Session(engine) as session:
         rows = session.execute(
             text(
@@ -77,4 +81,4 @@ def paths() -> list[dict]:
         tree.setdefault(top, [])
         if sub:
             tree[top].append(sub)
-    return [{"name": k, "children": v} for k, v in tree.items()]
+    return [PathNode(k, v) for k, v in tree.items()]

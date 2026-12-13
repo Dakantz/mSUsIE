@@ -1,3 +1,12 @@
+# frontend: Vue/Vite build -> /service/static (vite outDir is ../service/static)
+# uses the committed src/api/api.ts, no backend needed at build time
+FROM oven/bun:1 AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/bun.lock ./
+RUN bun install --frozen-lockfile
+COPY frontend/ ./
+RUN bun --bun run build
+
 FROM ubuntu:26.10
 
 RUN apt-get update && apt-get install -y \
@@ -22,6 +31,7 @@ RUN CMAKE_ARGS="-DGGML_CUDA=on  -DLLAVA_BUILD=off" uv sync
 
 
 ADD ./service /app/service
+COPY --from=frontend /service/static /app/service/static
 
 # Sync the project into a new environment, asserting the lockfile is up to date
 ENV PATH="/app/.venv/bin:$PATH"

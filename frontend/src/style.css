@@ -92,7 +92,7 @@ main {
   box-shadow: 0 0 0 3px rgba(79, 107, 237, .15);
 }
 
-#canvas {
+canvas {
   display: block;
   width: 100%;
   max-width: 400px;
@@ -293,21 +293,6 @@ header .back:hover { text-decoration: underline; }
 .pathtree input { accent-color: var(--accent); }
 .pathtree .sub { display: flex; padding: 2px 0 2px 2.2em; }
 
-/* pen loader: SVG as a mask so it takes the accent colour, defined once for every .loading */
-.loading::before {
-  content: "";
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  margin-right: 8px;
-  vertical-align: -3px;
-  background: var(--accent);
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M16 3l5 5L9 20H4v-5z'/%3E%3Cpath d='M13 6l5 5'/%3E%3C/svg%3E") center / contain no-repeat;
-  animation: pen-fade 1.2s ease-in-out infinite alternate;
-}
-
-@keyframes pen-fade { from { opacity: .15; } to { opacity: 1; } }
-
-@media (prefers-reduced-motion: reduce) {
-  .loading::before { animation: none; opacity: .6; }
-}
+/* positioned boxes for Thumb's centred loader */
+.result .thumb, .detail_thumb { position: relative; }
+.plot_loading { padding-top: 8px; }

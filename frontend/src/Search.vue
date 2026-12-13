@@ -1,45 +1,63 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import type { BodyQueryImg, ClipartData, PathNode } from './api/api'
+import { api } from './client'
+import Loading from './Loading.vue'
+import Thumb from './Thumb.vue'
+
 
 const SAVE_KEY = 'msusie_last_query'
 const PAGE = 40
 
 const query = ref('')
 const includeDrawing = ref(false)
-const results = ref([])
+interface Saved {
+  query?: string
+  image?: string | null
+  include_drawing?: boolean
+  paths?: string[]
+}
+
+const results = ref<ClipartData[]>([])
 const searched = ref(false)
 const loading = ref(false)
-const tree = ref([])   // [{name, children: [name]}]
-const paths = ref([])  // selected prefixes, "A" or "A/B"
-const canvas = ref(null)
-const sentinel = ref(null)
+const tree = ref<PathNode[]>([])
+const treeLoading = ref(true)
+const paths = ref<string[]>([])  // selected prefixes, "A" or "A/B"
+const canvas = ref<HTMLCanvasElement | null>(null)
+const sentinel = ref<HTMLElement | null>(null)
 
-let ctx = null
+// both refs are set from onMounted on, which is before any handler below can run
+const cv = () => canvas.value!
+let ctx!: CanvasRenderingContext2D
 let last = { x: 0, y: 0 }
 let didDraw = false   // canvas holds a drawing
 let dirty = false     // drawn since the last search
-let body = null       // last search request, reused for the next pages
+let body: BodyQueryImg | null = null  // last search request, reused for the next pages
 let exhausted = false
 
 onMounted(() => {
-  ctx = canvas.value.getContext('2d')
+  ctx = cv().getContext('2d')!
   ctx.lineWidth = 3
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
-  fetch('/paths').then(r => r.json()).then(t => tree.value = t).catch(err => console.error(err))
-  new IntersectionObserver(es => { if (es[0].isIntersecting) more() }).observe(sentinel.value)
+  api.paths.paths()
+    .then(t => tree.value = t)
+    .catch(err => console.error(err))
+    .finally(() => treeLoading.value = false)
+  new IntersectionObserver(es => { if (es[0]?.isIntersecting) more() }).observe(sentinel.value!)
   restore()
 })
 
 // canvas is displayed scaled, map CSS pixels onto the backing store
-function pos(e) {
-  const c = canvas.value, s = c.width / c.clientWidth
+function pos(e: MouseEvent) {
+  const c = cv(), s = c.width / c.clientWidth
   return { x: e.offsetX * s, y: e.offsetY * s }
 }
 
-function mousedown(e) { last = pos(e) }
+function mousedown(e: MouseEvent) { last = pos(e) }
 
-function mousemove(e) {
+function mousemove(e: MouseEvent) {
   if (e.buttons !== 1) return
   didDraw = dirty = true
   const p = pos(e)
@@ -66,7 +84,7 @@ function submit() {
     searched.value = false
     return
   }
-  const image = canvas.value.toDataURL('image/png')
+  const image = cv().toDataURL('image/png')
   save(image)
   search({
     image: sendDraw ? image : undefined,
@@ -76,7 +94,7 @@ function submit() {
   })
 }
 
-function search(b) {
+function search(b: BodyQueryImg) {
   body = b
   results.value = []
   exhausted = false
@@ -84,17 +102,12 @@ function search(b) {
   more()
 }
 
-async function more() {
+async function more(): Promise<void> {
   if (!body || loading.value || exhausted) return
   loading.value = true
   const b = body
   try {
-    const r = await fetch('/query-image', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...b, limit: PAGE, offset: results.value.length }),
-    })
-    const page = await r.json()
+    const page = await api.queryImage.queryImg({ ...b, limit: PAGE, offset: results.value.length })
     if (b === body) {  // else a newer search started meanwhile, drop the page
       results.value = results.value.concat(page)
       exhausted = page.length < PAGE
@@ -108,19 +121,19 @@ async function more() {
   }
   if (b !== body) return more()  // start the newer search's first page
   // sentinel may still be visible after a short page: keep filling
-  if (!exhausted && sentinel.value.getBoundingClientRect().top < window.innerHeight) more()
+  if (!exhausted && sentinel.value!.getBoundingClientRect().top < window.innerHeight) more()
 }
 
 // a subfolder is implied when its parent folder is selected
-const covered = top => paths.value.includes(top)
+const covered = (top: string) => paths.value.includes(top)
 
-function toggle(p) {
+function toggle(p: string) {
   paths.value = paths.value.includes(p) ? paths.value.filter(x => x !== p) : [...paths.value, p]
 }
 
 function pathsChanged() {
   // drop subfolders whose parent is selected, the prefix already covers them
-  paths.value = paths.value.filter(p => !p.includes('/') || !paths.value.includes(p.split('/')[0]))
+  paths.value = paths.value.filter(p => !p.includes('/') || !paths.value.includes(p.split('/')[0]!))
   savePaths()
   if (body) search({ ...body, paths: [...paths.value] })
 }
@@ -130,15 +143,15 @@ function clearPaths() {
   pathsChanged()
 }
 
-function load() {
-  try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {} } catch { return {} }
+function load(): Saved {
+  try { return JSON.parse(localStorage.getItem(SAVE_KEY) ?? '{}') || {} } catch { return {} }
 }
 
-function store(data) {
+function store(data: Saved) {
   try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)) } catch { /* storage full or disabled, not worth failing the search */ }
 }
 
-function save(image) {
+function save(image: string) {
   store({ query: query.value, image: didDraw ? image : null, include_drawing: includeDrawing.value, paths: paths.value })
 }
 
@@ -165,7 +178,7 @@ function restore() {
 function clear() {
   try { localStorage.removeItem(SAVE_KEY) } catch { }
   didDraw = dirty = false
-  ctx.clearRect(0, 0, canvas.value.width, canvas.value.height)
+  ctx.clearRect(0, 0, cv().width, cv().height)
   body = null
   results.value = []
   searched.value = false
@@ -175,10 +188,10 @@ function clear() {
 
 <template>
   <header>
-    <a class="home" href="#/">
+    <RouterLink class="home" to="/">
       <span class="brand">mSUsIE</span>
       <span class="tagline">multimodal Search Using Image Encoders / multimodale Clipart-Suche</span>
-    </a>
+    </RouterLink>
   </header>
 
   <main>
@@ -193,7 +206,8 @@ function clear() {
         </label>
         <button @click="clear">Löschen</button>
       </div>
-      <details class="pathsel" v-if="tree.length">
+      <div class="pathsel" v-if="treeLoading"><Loading>Ordner…</Loading></div>
+      <details class="pathsel" v-else-if="tree.length">
         <summary>Ordner: {{ paths.length ? paths.join(', ') : 'alle' }}</summary>
         <div class="pathtree" @change="pathsChanged">
           <button v-if="paths.length" @click="clearPaths">Auswahl aufheben</button>
@@ -216,16 +230,17 @@ function clear() {
         Ergebnisse <span class="count" v-if="results.length">{{ results.length }}</span>
       </div>
       <div class="results" v-if="results.length > 0">
-        <a v-for="result in results" :key="result.clipart_id" class="result" :href="`#/clipart/${result.clipart_id}`">
-          <div class="thumb"><img :src="result.path" :alt="result.name" loading="lazy"></div>
+        <RouterLink v-for="result in results" :key="result.clipart_id" class="result" :to="`/clipart/${result.clipart_id}`">
+          <div class="thumb"><Thumb :src="result.path" :alt="result.name" lazy /></div>
           <div class="result_text" :title="result.name">{{ result.name }}</div>
-        </a>
+        </RouterLink>
       </div>
-      <div class="empty" v-else :class="{ loading: loading && !searched }" role="status">
-        {{ searched ? 'Keine Treffer.' : loading ? 'Suche…' : 'Suchbegriff eingeben oder etwas zeichnen.' }}
+      <div class="empty" v-else>
+        <Loading v-if="loading && !searched">Suche…</Loading>
+        <template v-else>{{ searched ? 'Keine Treffer.' : 'Suchbegriff eingeben oder etwas zeichnen.' }}</template>
       </div>
-      <div ref="sentinel" class="sentinel" :class="{ loading: loading && results.length }" role="status">
-        {{ loading && results.length ? 'Lade weitere…' : '' }}
+      <div ref="sentinel" class="sentinel">
+        <Loading v-if="loading && results.length">Lade weitere…</Loading>
       </div>
     </section>
   </main>
