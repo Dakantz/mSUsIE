@@ -166,3 +166,8 @@ data/Cliparts
 
 
 data/pg-data
+node_modules
+
+# frontend build output: cd frontend && npm run build
+service/static/
+data/pg-admin*
