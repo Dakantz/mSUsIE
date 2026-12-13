@@ -27,7 +27,7 @@ WORKDIR /app
 ADD pyproject.toml /app
 ADD uv.lock /app
 ADD .python-version /app
-RUN CMAKE_ARGS="-DGGML_CUDA=on  -DLLAVA_BUILD=off" uv sync
+RUN CMAKE_ARGS="-DGGML_CUDA=on  -DLLAVA_BUILD=off" uv sync --locked
 
 
 ADD ./service /app/service

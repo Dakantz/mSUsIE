@@ -18,7 +18,7 @@ dependencies = [
     "pandas>=3.0.0",
     "pgvector>=0.4.2",
     "pillow>=12.1.1",
-    "psycopg2-binary>=2.9.11",
+    "psycopg[binary]>=3.3.10",
     "sentence-transformers>=6.3.0",
     "sqlalchemy>=2.0.46",
     # torchvision (via open-clip/timm) must match torch; lift the cap once torchvision 0.30 is out
