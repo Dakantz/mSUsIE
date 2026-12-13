@@ -171,3 +171,6 @@ node_modules
 # frontend build output: cd frontend && npm run build
 service/static/
 data/pg-admin*
+msusie-prod/models
+msusie-prod/cliparts
+msusie-prod/pg-data
